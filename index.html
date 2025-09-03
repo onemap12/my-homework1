@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>📝 Мои ДЗ и решения</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f7f9fc;
+      color: #333;
+      line-height: 1.6;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      margin: 20px 0;
+      color: #2c3e50;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 600;
+      color: #2c3e50;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 16px;
+    }
+    textarea {
+      min-height: 100px;
+      resize: vertical;
+    }
+    button {
+      background: #3498db;
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      font-size: 16px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #2980b9;
+    }
+    .homework-list {
+      margin-top: 30px;
+    }
+    .homework-item {
+      background: #f8f9fa;
+      padding: 18px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      border-left: 5px solid #3498db;
+    }
+    .subject {
+      font-weight: 700;
+      color: #2c3e50;
+      font-size: 1.1em;
+    }
+    .task {
+      margin: 8px 0;
+      white-space: pre-wrap;
+    }
+    .solution {
+      background: #eef7fa;
+      padding: 10px;
+      border-radius: 6px;
+      margin-top: 8px;
+    }
+    .solution p {
+      white-space: pre-wrap;
+    }
+    .media {
+      margin-top: 10px;
+    }
+    .media img, .media video, .media audio {
+      max-width: 100%;
+      border-radius: 6px;
+    }
+    .media a {
+      display: inline-block;
+      margin-top: 8px;
+      color: #3498db;
+      text-decoration: none;
+    }
+    .actions {
+      margin-top: 10px;
+      text-align: right;
+    }
+    .actions button {
+      padding: 6px 12px;
+      font-size: 14px;
+      margin-left: 8px;
+    }
+    .export { background: #27ae60; }
+    .edit { background: #f39c12; }
+    .delete { background: #e74c3c; }
+    .empty {
+      text-align: center;
+      color: #7f8c8d;
+      font-style: italic;
+      padding: 20px;
+    }
+    .preview {
+      margin-top: 8px;
+      max-width: 200px;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📝 Мои домашние задания</h1>
+
+    <form id="homeworkForm">
+      <div class="form-group">
+        <label for="subject">Предмет</label>
+        <input type="text" id="subject" placeholder="Например: Алгебра" required />
+      </div>
+      <div class="form-group">
+        <label for="task">Задание</label>
+        <textarea id="task" placeholder="Опишите задание..." required></textarea>
+      </div>
+      <div class="form-group">
+        <label for="solution">Решение (текст)</label>
+        <textarea id="solution" placeholder="Напишите решение..."></textarea>
+      </div>
+      <div class="form-group">
+        <label for="image">Фото решения</label>
+        <input type="file" id="image" accept="image/*" />
+        <img id="imagePreview" class="preview" style="display:none;" />
+      </div>
+      <div class="form-group">
+        <label for="video">Видео (например, объяснение)</label>
+        <input type="file" id="video" accept="video/*" />
+        <video id="videoPreview" controls class="preview" style="display:none;"></video>
+      </div>
+      <div class="form-group">
+        <label for="audio">Аудио (запись объяснения)</label>
+        <input type="file" id="audio" accept="audio/*" />
+        <audio id="audioPreview" controls style="display:block; margin-top:8px;"></audio>
+      </div>
+      <div class="form-group">
+        <label for="file">Документ (PDF, Word и т.п.)</label>
+        <input type="file" id="file" />
+        <a id="fileLink" href="#" target="_blank" style="display:none; margin-top:8px;">📄 Посмотреть документ</a>
+      </div>
+      <button type="submit">Добавить ДЗ</button>
+    </form>
+
+    <div class="homework-list" id="homeworkList">
+      <!-- Записи будут здесь -->
+    </div>
+  </div>
+
+  <script>
+    const { jsPDF } = window.jspdf;
+    const form = document.getElementById('homeworkForm');
+    const list = document.getElementById('homeworkList');
+
+    // Элементы превью
+    const imageInput = document.getElementById('image');
+    const imagePreview = document.getElementById('imagePreview');
+    const videoInput = document.getElementById('video');
+    const videoPreview = document.getElementById('videoPreview');
+    const audioInput = document.getElementById('audio');
+    const audioPreview = document.getElementById('audioPreview');
+    const fileInput = document.getElementById('file');
+    const fileLink = document.getElementById('fileLink');
+
+    // Загрузка данных
+    let homeworks = JSON.parse(localStorage.getItem('homeworks')) || [];
+
+    // Превью файлов
+    imageInput.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          imagePreview.src = reader.result;
+          imagePreview.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    videoInput.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (file) {
+        videoPreview.src = URL.createObjectURL(file);
+        videoPreview.style.display = 'block';
+      }
+    });
+
+    audioInput.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (file) {
+        audioPreview.src = URL.createObjectURL(file);
+        audioPreview.style.display = 'block';
+      }
+    });
+
+    fileInput.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (file) {
+        fileLink.href = URL.createObjectURL(file);
+        fileLink.textContent = `📄 ${file.name}`;
+        fileLink.style.display = 'block';
+      }
+    });
+
+    // Отображение записей
+    function renderHomeworks() {
+      if (homeworks.length === 0) {
+        list.innerHTML = '<p class="empty">Пока нет ни одного задания.</p>';
+        return;
+      }
+
+      list.innerHTML = '';
+      homeworks.forEach((hw, index) => {
+        const item = document.createElement('div');
+        item.className = 'homework-item';
+        item.id = `hw-${index}`;
+
+        let mediaHtml = '';
+        if (hw.image) mediaHtml += `<div class="media"><img src="${hw.image}" alt="Фото"></div>`;
+        if (hw.video) mediaHtml += `<div class="media"><video controls src="${hw.video}"></video></div>`;
+        if (hw.audio) mediaHtml += `<div class="media"><audio controls src="${hw.audio}"></audio></div>`;
+        if (hw.file) mediaHtml += `<div class="media"><a href="${hw.file}" target="_blank">📄 Открыть документ</a></div>`;
+
+        item.innerHTML = `
+          <div class="subject">${hw.subject}</div>
+          <div class="task">${hw.task}</div>
+          <div class="solution"><p>${(hw.solution || '').replace(/\n/g, '<br>')}</p></div>
+          ${mediaHtml}
+          <div class="actions">
+            <button class="export" data-index="${index}">PDF</button>
+            <button class="edit" data-index="${index}">Редактировать</button>
+            <button class="delete" data-index="${index}">Удалить</button>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+
+      // Обработчики
+      document.querySelectorAll('.delete').forEach(btn => {
+        btn.addEventListener('click', e => {
+          const index = e.target.dataset.index;
+          homeworks.splice(index, 1);
+          save();
+          renderHomeworks();
+        });
+      });
+
+      document.querySelectorAll('.edit').forEach(btn => {
+        btn.addEventListener('click', e => {
+          const index = e.target.dataset.index;
+          const hw = homeworks[index];
+
+          document.getElementById('subject').value = hw.subject;
+          document.getElementById('task').value = hw.task;
+          document.getElementById('solution').value = hw.solution || '';
+
+          if (hw.image) {
+            imagePreview.src = hw.image;
+            imagePreview.style.display = 'block';
+          }
+          if (hw.video) {
+            videoPreview.src = hw.video;
+            videoPreview.style.display = 'block';
+          }
+          if (hw.audio) {
+            audioPreview.src = hw.audio;
+            audioPreview.style.display = 'block';
+          }
+          if (hw.file) {
+            fileLink.href = hw.file;
+            fileLink.textContent = '📄 Документ прикреплён';
+            fileLink.style.display = 'block';
+          }
+
+          homeworks.splice(index, 1);
+          save();
+          renderHomeworks();
+        });
+      });
+
+      document.querySelectorAll('.export').forEach(btn => {
+        btn.addEventListener('click', e => {
+          const index = e.target.dataset.index;
+          const element = document.getElementById(`hw-${index}`);
+          const { subject } = homeworks[index];
+
+          html2canvas(element).then(canvas => {
+            const imgData = canvas.toDataURL('image/png');
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const width = pdf.internal.pageSize.getWidth();
+            const height = (canvas.height * width) / canvas.width;
+            pdf.addImage(imgData, 'PNG', 0, 0, width, height);
+            pdf.save(`${subject}_решение.pdf`);
+          });
+        });
+      });
+    }
+
+    function save() {
+      localStorage.setItem('homeworks', JSON.stringify(homeworks));
+    }
+
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+
+      const subject = document.getElementById('subject').value.trim();
+      const task = document.getElementById('task').value.trim();
+      const solution = document.getElementById('solution').value.trim();
+
+      const image = imageInput.files[0];
+      const video = videoInput.files[0];
+      const audio = audioInput.files[0];
+      const file = fileInput.files[0];
+
+      const newHw = { subject, task, solution };
+
+      // Конвертируем файлы в base64
+      let loaded = 0;
+      const check = () => {
+        loaded++;
+        if (loaded === 4) {
+          homeworks.push(newHw);
+          save();
+          renderHomeworks();
+          form.reset();
+          imagePreview.style.display = 'none';
+          videoPreview.style.display = 'none';
+          audioPreview.style.display = 'none';
+          fileLink.style.display = 'none';
+        }
+      };
+
+      // Изображение
+      if (image) {
+        const reader = new FileReader();
+        reader.onload = () => { newHw.image = reader.result; check(); };
+        reader.readAsDataURL(image);
+      } else check();
+
+      // Видео
+      if (video) {
+        const reader = new FileReader();
+        reader.onload = () => { newHw.video = reader.result; check(); };
+        reader.readAsDataURL(video);
+      } else check();
+
+      // Аудио
+      if (audio) {
+        const reader = new FileReader();
+        reader.onload = () => { newHw.audio = reader.result; check(); };
+        reader.readAsDataURL(audio);
+      } else check();
+
+      // Файл
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = () => { newHw.file = reader.result; check(); };
+        reader.readAsDataURL(file);
+      } else check();
+    });
+
+    renderHomeworks();
+  </script>
+</body>
+</html>
